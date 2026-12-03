@@ -1,12 +1,14 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
-import Screen from '../src/components/ui/screen';
-import AppButton from '../src/components/ui/appbutton';
-import { useTheme } from '../src/context/ThemeContext';
-import { spacing } from '../src/theme/spacing';
+import Screen from '../../src/components/ui/screen';
+import AppButton from '../../src/components/ui/appbutton';
+import { useAuth } from '../../src/auth/AuthContext';
+import { useTheme } from '../../src/context/ThemeContext';
+import { spacing } from '../../src/theme/spacing';
 
 export default function SettingsScreen() {
   const { theme, colors, setTheme } = useTheme();
+  const { signOut } = useAuth();
 
   return (
     <Screen>
@@ -24,6 +26,15 @@ export default function SettingsScreen() {
         onPress={() => setTheme('dark')}
         style={styles.option}
       />
+
+      <AppButton
+        title="Выйти"
+        variant="secondary"
+        onPress={() => {
+          void signOut();
+        }}
+        style={styles.signOutButton}
+      />
     </Screen>
   );
 }
@@ -39,5 +50,8 @@ const styles = StyleSheet.create({
   },
   option: {
     marginBottom: spacing.sm,
+  },
+  signOutButton: {
+    marginTop: spacing.md,
   },
 });

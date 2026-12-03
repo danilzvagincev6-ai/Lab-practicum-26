@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import Screen from '../../src/components/ui/screen';
-import AppButton from '../../src/components/ui/appbutton';
-import TaskForm from '../../src/components/task/TaskForm';
-import { useTasks } from '../../src/hooks/useTask';
-import { useTheme } from '../../src/context/ThemeContext';
-import { loadDraft, saveDraft, clearDraft } from '../../src/storage/draftStorage';
-import { spacing } from '../../src/theme/spacing';
-import { CreateTaskInput, TaskFormValues } from '../../src/types/task';
+import Screen from '../../../src/components/ui/screen';
+import AppButton from '../../../src/components/ui/appbutton';
+import TaskForm from '../../../src/components/task/TaskForm';
+import { useTasks } from '../../../src/hooks/useTask';
+import { useTheme } from '../../../src/context/ThemeContext';
+import { loadDraft, saveDraft, clearDraft } from '../../../src/storage/draftStorage';
+import { spacing } from '../../../src/theme/spacing';
+import { CreateTaskInput, TaskFormValues } from '../../../src/types/task';
 
 export default function NewTaskScreen() {
   const router = useRouter();
-  const { createTask } = useTasks();
+  const { createTask, error, clearError } = useTasks();
   const { colors } = useTheme();
 
   const [isDraftChecked, setIsDraftChecked] = useState(false);
@@ -21,6 +21,7 @@ export default function NewTaskScreen() {
     undefined
   );
   const [formKey, setFormKey] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -44,10 +45,17 @@ export default function NewTaskScreen() {
     saveDraft(values);
   };
 
-  const handleSubmit = (input: CreateTaskInput) => {
-    createTask(input);
-    clearDraft();
-    router.back();
+  const handleSubmit = async (input: CreateTaskInput) => {
+    setIsSubmitting(true);
+    clearError();
+    try {
+      if (await createTask(input)) {
+        await clearDraft();
+        router.back();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleRestoreDraft = () => {
@@ -97,6 +105,8 @@ export default function NewTaskScreen() {
         onSubmit={handleSubmit}
         onValuesChange={handleValuesChange}
         submitLabel="Добавить"
+        submitError={error}
+        isSubmitting={isSubmitting}
       />
     </Screen>
   );

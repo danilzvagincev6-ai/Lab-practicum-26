@@ -1,19 +1,19 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import Screen from '../../src/components/ui/screen';
-import AppButton from '../../src/components/ui/appbutton';
-import EmptyState from '../../src/components/ui/emptystate';
-import { useTasks } from '../../src/hooks/useTask';
-import { useTheme } from '../../src/context/ThemeContext';
-import { spacing } from '../../src/theme/spacing';
-import { TaskRouteParams } from '../../src/types/navigation';
-import { PRIORITY_LABELS, STATUS_LABELS } from '../../src/utils/task';
+import Screen from '../../../src/components/ui/screen';
+import AppButton from '../../../src/components/ui/appbutton';
+import EmptyState from '../../../src/components/ui/emptystate';
+import { useTasks } from '../../../src/hooks/useTask';
+import { useTheme } from '../../../src/context/ThemeContext';
+import { spacing } from '../../../src/theme/spacing';
+import { TaskRouteParams } from '../../../src/types/navigation';
+import { PRIORITY_LABELS, STATUS_LABELS } from '../../../src/utils/task';
 
 export default function TaskDetailsScreen() {
   const { id } = useLocalSearchParams<TaskRouteParams>();
   const router = useRouter();
-  const { getTaskById, toggleTaskStatus } = useTasks();
+  const { getTaskById, toggleTaskStatus, error } = useTasks();
   const { colors } = useTheme();
 
   const task = getTaskById(id);
@@ -40,6 +40,7 @@ export default function TaskDetailsScreen() {
       <Text style={[styles.detail, { color: colors.text }]}>
         Статус: {STATUS_LABELS[task.status]}
       </Text>
+      {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
 
       <AppButton
         title={task.status === 'completed' ? 'Отметить как активную' : 'Отметить выполненной'}
@@ -68,5 +69,9 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: spacing.sm + spacing.xs,
+  },
+  error: {
+    fontSize: 13,
+    marginTop: spacing.sm,
   },
 });

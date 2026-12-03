@@ -25,8 +25,7 @@ interface SwipeableTaskCardProps {
 const SWIPE_ACTION_THRESHOLD = 80;
 const MAX_SWIPE_DISTANCE = 120;
 const SWIPE_ACTIVATION_OFFSET = 10;
-const SPRING_CONFIG = { damping: 50, stiffness: 250 };
-
+const SPRING_CONFIG = { damping: 30, stiffness: 120 };
 export default function SwipeableTaskCard({
   task,
   onToggleStatus,
@@ -37,8 +36,6 @@ export default function SwipeableTaskCard({
   const { colors } = useTheme();
   const isCompleted = task.status === 'completed';
 
-  // translateX хранит только смещение карточки во время жеста.
-  // Данные задачи по-прежнему меняются через useTasks().
   const translateX = useSharedValue(0);
 
   const handleComplete = () => {
@@ -61,6 +58,7 @@ export default function SwipeableTaskCard({
         MAX_SWIPE_DISTANCE
       );
     })
+    
     .onEnd((_event, success) => {
       if (success) {
         if (translateX.value >= SWIPE_ACTION_THRESHOLD) {
@@ -145,7 +143,7 @@ const styles = StyleSheet.create({
   actionArea: {
     position: 'absolute',
     top: 0,
-    // нижний отступ карточки (marginBottom в TaskCard), чтобы область не выступала
+
     bottom: spacing.sm,
     borderRadius: 14,
     overflow: 'hidden',

@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { FadeInDown, FadeOutLeft } from 'react-native-reanimated';
-import Screen from '../src/components/ui/screen';
-import AppButton from '../src/components/ui/appbutton';
-import EmptyState from '../src/components/ui/emptystate';
-import SwipeableTaskCard from '../src/components/task/SwipeableTaskCard';
-import TaskProgress from '../src/components/task/TaskProgress';
-import { useTasks } from '../src/hooks/useTask';
-import { useTheme } from '../src/context/ThemeContext';
-import { spacing } from '../src/theme/spacing';
-import { TaskStatusFilter } from '../src/types/task';
-import { countTasksByStatus, filterTasksByStatus } from '../src/utils/task';
+import Screen from '../../src/components/ui/screen';
+import AppButton from '../../src/components/ui/appbutton';
+import EmptyState from '../../src/components/ui/emptystate';
+import SwipeableTaskCard from '../../src/components/task/SwipeableTaskCard';
+import TaskProgress from '../../src/components/task/TaskProgress';
+import { useTasks } from '../../src/hooks/useTask';
+import { useTheme } from '../../src/context/ThemeContext';
+import { spacing } from '../../src/theme/spacing';
+import { TaskStatusFilter } from '../../src/types/task';
+import { countTasksByStatus, filterTasksByStatus } from '../../src/utils/task';
 
 const FILTER_OPTIONS: { value: TaskStatusFilter; label: string }[] = [
   { value: 'all', label: 'Все' },
@@ -21,7 +21,14 @@ const FILTER_OPTIONS: { value: TaskStatusFilter; label: string }[] = [
 
 export default function TaskListScreen() {
   const router = useRouter();
-  const { tasks, toggleTaskStatus, removeTask } = useTasks();
+  const {
+    tasks,
+    isLoading,
+    error,
+    refreshTasks,
+    toggleTaskStatus,
+    removeTask,
+  } = useTasks();
   const { colors } = useTheme();
   const [filter, setFilter] = useState<TaskStatusFilter>('all');
 
@@ -89,6 +96,22 @@ export default function TaskListScreen() {
         />
       </View>
 
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} style={styles.loading} />
+      ) : null}
+      {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
+      {error ? (
+        <AppButton
+          title="Повторить"
+          variant="secondary"
+          onPress={() => {
+            void refreshTasks();
+          }}
+          disabled={isLoading}
+          style={styles.retryButton}
+        />
+      ) : null}
+
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.listContent}
@@ -109,7 +132,9 @@ export default function TaskListScreen() {
             />
           </Animated.View>
         )}
-        ListEmptyComponent={<EmptyState title="Список пока пуст" />}
+        ListEmptyComponent={
+          isLoading || error ? undefined : <EmptyState title="Список пока пуст" />
+        }
       />
     </Screen>
   );
@@ -182,5 +207,16 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: spacing.md,
+  },
+  loading: {
+    marginVertical: spacing.md,
+  },
+  error: {
+    fontSize: 13,
+    marginBottom: spacing.sm,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    marginBottom: spacing.sm,
   },
 });

@@ -9,9 +9,11 @@ import { PRIORITY_LABELS } from '../../utils/task';
 
 interface TaskFormProps {
   initialValues?: TaskFormValues;
-  onSubmit: (input: CreateTaskInput) => void;
+  onSubmit: (input: CreateTaskInput) => void | Promise<void>;
   onValuesChange?: (values: TaskFormValues) => void;
   submitLabel?: string;
+  submitError?: string | null;
+  isSubmitting?: boolean;
 }
 
 const PRIORITIES: TaskPriority[] = ['low', 'medium', 'high'];
@@ -21,6 +23,8 @@ export default function TaskForm({
   onSubmit,
   onValuesChange,
   submitLabel = 'Добавить',
+  submitError,
+  isSubmitting = false,
 }: TaskFormProps) {
   const { colors } = useTheme();
   const [title, setTitle] = useState(initialValues?.title ?? '');
@@ -93,7 +97,15 @@ export default function TaskForm({
         ))}
       </View>
 
-      <AppButton title={submitLabel} onPress={handleSubmit} style={styles.submitButton} />
+      {submitError ? (
+        <Text style={[styles.error, { color: colors.error }]}>{submitError}</Text>
+      ) : null}
+      <AppButton
+        title={isSubmitting ? 'Сохранение…' : submitLabel}
+        onPress={handleSubmit}
+        disabled={isSubmitting}
+        style={styles.submitButton}
+      />
     </View>
   );
 }
@@ -113,6 +125,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginBottom: spacing.lg,
+  },
+  error: {
+    fontSize: 13,
+    marginTop: spacing.sm,
   },
   label: {
     fontSize: 15,
