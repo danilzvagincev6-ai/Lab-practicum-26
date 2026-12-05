@@ -3,13 +3,16 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
-import { TasksProvider } from '../src/context/TasksContext';
+import { queryClient } from '../src/api/queryClient';
+import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 
 function RootNavigation() {
   const { colors, isThemeLoading } = useTheme();
+  const { isLoading: isAuthLoading, isAuthenticated } = useAuth();
 
-  if (isThemeLoading) {
+  if (isThemeLoading || isAuthLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" />
@@ -20,17 +23,16 @@ function RootNavigation() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerTitleStyle: { color: colors.text },
+        headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="task/new" options={{ title: 'Новая задача' }} />
-      <Stack.Screen name="task/[id]" options={{ title: 'Детали задачи' }} />
-      <Stack.Screen name="task/edit/[id]" options={{ title: 'Редактирование' }} />
-      <Stack.Screen name="settings" options={{ title: 'Настройки' }} />
+      <Stack.Protected guard={!isAuthenticated}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={isAuthenticated}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
     </Stack>
   );
 }
@@ -40,9 +42,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <TasksProvider>
-            <RootNavigation />
-          </TasksProvider>
+          <AuthProvider>
+            <QueryClientProvider client={queryClient}>
+              <RootNavigation />
+            </QueryClientProvider>
+          </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

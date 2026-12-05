@@ -8,13 +8,19 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   createdAt: string;
-  dueDate?: string;
+  updatedAt: string;
+  dueDate: string | null;
 }
 
-export type CreateTaskInput = Omit<Task, 'id' | 'createdAt' | 'status'>;
-export type UpdateTaskInput = Partial<CreateTaskInput> & {
+export interface CreateTaskInput {
+  title: string;
+  subject: string;
+  priority: TaskPriority;
   status?: TaskStatus;
-};
+  dueDate?: string | null;
+}
+
+export type UpdateTaskInput = Partial<CreateTaskInput>;
 
 export type TaskFormValues = Pick<Task, 'title' | 'subject' | 'priority'>;
 
