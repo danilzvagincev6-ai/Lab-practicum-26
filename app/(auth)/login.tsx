@@ -3,7 +3,7 @@ import { Text, StyleSheet } from 'react-native';
 import Screen from '../../src/components/ui/screen';
 import AppInput from '../../src/components/ui/appinput';
 import AppButton from '../../src/components/ui/appbutton';
-import { ApiError } from '../../src/api/auth';
+import { ApiError } from '../../src/api/client';
 import { useAuth } from '../../src/auth/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { spacing } from '../../src/theme/spacing';

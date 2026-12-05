@@ -4,7 +4,6 @@ import { useTheme } from '../../src/context/ThemeContext';
 
 export default function AppLayout() {
   const { colors } = useTheme();
-
   return (
     <Stack
       screenOptions={{

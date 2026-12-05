@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import Screen from '../../../src/components/ui/screen';
 import AppButton from '../../../src/components/ui/appbutton';
 import TaskForm from '../../../src/components/task/TaskForm';
-import { useTasks } from '../../../src/hooks/useTask';
+import { showMutationError } from '../../../src/features/tasks/showMutationError';
+import { useCreateTask } from '../../../src/features/tasks/useTaskMutations';
 import { useTheme } from '../../../src/context/ThemeContext';
 import { loadDraft, saveDraft, clearDraft } from '../../../src/storage/draftStorage';
 import { spacing } from '../../../src/theme/spacing';
@@ -12,7 +13,7 @@ import { CreateTaskInput, TaskFormValues } from '../../../src/types/task';
 
 export default function NewTaskScreen() {
   const router = useRouter();
-  const { createTask, error, clearError } = useTasks();
+  const createTask = useCreateTask();
   const { colors } = useTheme();
 
   const [isDraftChecked, setIsDraftChecked] = useState(false);
@@ -21,7 +22,6 @@ export default function NewTaskScreen() {
     undefined
   );
   const [formKey, setFormKey] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -46,16 +46,13 @@ export default function NewTaskScreen() {
   };
 
   const handleSubmit = async (input: CreateTaskInput) => {
-    setIsSubmitting(true);
-    clearError();
-    try {
-      if (await createTask(input)) {
-        await clearDraft();
+    createTask.mutate(input, {
+      onSuccess: () => {
+        clearDraft();
         router.back();
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+      },
+      onError: showMutationError,
+    });
   };
 
   const handleRestoreDraft = () => {
@@ -104,9 +101,8 @@ export default function NewTaskScreen() {
         initialValues={formInitialValues}
         onSubmit={handleSubmit}
         onValuesChange={handleValuesChange}
+        isSubmitting={createTask.isPending}
         submitLabel="Добавить"
-        submitError={error}
-        isSubmitting={isSubmitting}
       />
     </Screen>
   );

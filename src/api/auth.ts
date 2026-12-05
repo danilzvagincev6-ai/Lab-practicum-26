@@ -1,13 +1,11 @@
-import { apiRequest, ApiError, readJson, throwApiResponseError } from './client';
-
-export { ApiError } from './client';
+import { ApiError, isRecord, readJson, request } from './client';
 
 export interface LoginCredentials {
   login: string;
   password: string;
 }
 
-export type AuthUser = Record<string, unknown>;
+export type AuthUser = { id: string | number } & Record<string, unknown>;
 
 export interface LoginResponse {
   accessToken: string;
@@ -15,8 +13,8 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isAuthUser(value: unknown): value is AuthUser {
+  return isRecord(value) && (typeof value.id === 'string' || typeof value.id === 'number');
 }
 
 function isLoginResponse(value: unknown): value is LoginResponse {
@@ -24,25 +22,25 @@ function isLoginResponse(value: unknown): value is LoginResponse {
     isRecord(value) &&
     typeof value.accessToken === 'string' &&
     value.accessToken !== '' &&
-    isRecord(value.user)
+    isAuthUser(value.user)
   );
 }
 
 export async function signIn(credentials: LoginCredentials): Promise<LoginResponse> {
-  const response = await apiRequest('/auth/login', {
+  const response = await request('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(credentials),
   });
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401) { 
       throw new ApiError('Неверный логин или пароль', 401);
     }
-    return throwApiResponseError(response, 'Не удалось выполнить вход. Попробуйте позже.');
+    throw new ApiError('Не удалось выполнить вход. Попробуйте позже.', response.status);
   }
 
-  const data = await readJson(response);
+  const data = await readJson(response); 
   if (!isLoginResponse(data)) {
     throw new ApiError('Сервер вернул неожиданный ответ', response.status);
   }
@@ -50,7 +48,7 @@ export async function signIn(credentials: LoginCredentials): Promise<LoginRespon
 }
 
 export async function getCurrentUser(token: string): Promise<AuthUser> {
-  const response = await apiRequest('/auth/me', {
+  const response = await request('/auth/me', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -59,12 +57,12 @@ export async function getCurrentUser(token: string): Promise<AuthUser> {
     if (response.status === 401) {
       throw new ApiError('Сессия истекла. Войдите снова.', 401);
     }
-    return throwApiResponseError(response, 'Не удалось получить данные пользователя');
+    throw new ApiError('Не удалось получить данные пользователя', response.status);
   }
 
   const data = await readJson(response);
-  if (!isRecord(data) || !isRecord(data.user)) {
+  if (!isAuthUser(data)) {
     throw new ApiError('Сервер вернул неожиданный ответ', response.status);
   }
-  return data.user;
+  return data;
 }

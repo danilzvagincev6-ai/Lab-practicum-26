@@ -3,32 +3,43 @@ import { Text, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Screen from '../../../src/components/ui/screen';
 import AppButton from '../../../src/components/ui/appbutton';
-import EmptyState from '../../../src/components/ui/emptystate';
-import { useTasks } from '../../../src/hooks/useTask';
+import TaskLoadState from '../../../src/components/task/TaskLoadState';
+import { showMutationError } from '../../../src/features/tasks/showMutationError';
+import { useUpdateTask } from '../../../src/features/tasks/useTaskMutations';
+import { useTaskQuery } from '../../../src/features/tasks/useTasksQuery';
 import { useTheme } from '../../../src/context/ThemeContext';
 import { spacing } from '../../../src/theme/spacing';
 import { TaskRouteParams } from '../../../src/types/navigation';
-import { PRIORITY_LABELS, STATUS_LABELS } from '../../../src/utils/task';
+import { PRIORITY_LABELS, STATUS_LABELS, getToggledStatus } from '../../../src/utils/task';
 
 export default function TaskDetailsScreen() {
   const { id } = useLocalSearchParams<TaskRouteParams>();
   const router = useRouter();
-  const { getTaskById, toggleTaskStatus, error } = useTasks();
   const { colors } = useTheme();
-
-  const task = getTaskById(id);
+  const { data: task, isPending, isFetching, error, refetch } = useTaskQuery(id);
+  const updateTask = useUpdateTask();
 
   if (!task) {
     return (
       <Screen>
-        <EmptyState
-          title="Задача не найдена"
-          actionLabel="Вернуться к списку"
-          onAction={() => router.back()}
+        <TaskLoadState
+          isLoading={isPending || isFetching}
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          onBack={() => router.back()}
         />
       </Screen>
     );
   }
+
+  const handleToggleStatus = () => {
+    updateTask.mutate(
+      { id: task.id, input: { status: getToggledStatus(task.status) } },
+      { onError: showMutationError }
+    );
+  };
 
   return (
     <Screen>
@@ -40,11 +51,17 @@ export default function TaskDetailsScreen() {
       <Text style={[styles.detail, { color: colors.text }]}>
         Статус: {STATUS_LABELS[task.status]}
       </Text>
-      {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
 
       <AppButton
-        title={task.status === 'completed' ? 'Отметить как активную' : 'Отметить выполненной'}
-        onPress={() => toggleTaskStatus(task.id)}
+        title={
+          updateTask.isPending
+            ? 'Сохранение…'
+            : task.status === 'completed'
+              ? 'Отметить как активную'
+              : 'Отметить выполненной'
+        }
+        onPress={handleToggleStatus}
+        disabled={updateTask.isPending}
         style={styles.button}
       />
       <AppButton
@@ -69,9 +86,5 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: spacing.sm + spacing.xs,
-  },
-  error: {
-    fontSize: 13,
-    marginTop: spacing.sm,
   },
 });

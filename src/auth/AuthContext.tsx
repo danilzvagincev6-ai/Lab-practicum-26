@@ -1,18 +1,7 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  ReactNode,
-} from 'react';
-import {
-  ApiError,
-  AuthUser,
-  LoginCredentials,
-  getCurrentUser,
-  signIn as requestSignIn,
-} from '../api/auth';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { AuthUser, LoginCredentials, getCurrentUser, signIn as requestSignIn } from '../api/auth';
+import { ApiError } from '../api/client';
+import { queryClient, setUnauthorizedHandler } from '../api/queryClient';
 import { readToken, removeToken, saveToken } from './authStorage';
 
 interface AuthContextValue {
@@ -50,6 +39,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setUser(currentUser);
         }
       } catch (error) {
+        // Токен удаляем только при 401: ошибка сети или сервера не значит
         if (error instanceof ApiError && error.status === 401) {
           await removeToken().catch(() => undefined);
         }
@@ -67,23 +57,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, []);
 
-  const signIn = useCallback(async (credentials: LoginCredentials) => {
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void signOut();
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, []);
+
+  const signIn = async (credentials: LoginCredentials) => {
     const response = await requestSignIn(credentials);
     await saveToken(response.accessToken);
     setAccessToken(response.accessToken);
     setUser(response.user);
-  }, []);
+  };
 
-  const signOut = useCallback(async () => {
+  const signOut = async () => {
     try {
       await removeToken();
-    } 
-    catch {
+    } catch {
+      // Если удалить не удалось, сессию в памяти всё равно сбрасываем.
     } finally {
       setAccessToken(null);
       setUser(null);
+      queryClient.clear();
     }
-  }, []);
+  };
 
   const isAuthenticated = accessToken !== null && user !== null;
 

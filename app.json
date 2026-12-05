@@ -2,6 +2,7 @@
   "expo": {
     "name": "campus-planner",
     "slug": "campus-planner",
+    "owner": "zvdanrm",
     "scheme": "campus-planner",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,6 +17,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.campusplanner.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -26,6 +28,16 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "db6234c0-afa7-44c9-bc78-48d9b13880f2"
+      }
     }
   }
 }

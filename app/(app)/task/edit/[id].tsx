@@ -1,51 +1,44 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import React from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Screen from '../../../../src/components/ui/screen';
-import EmptyState from '../../../../src/components/ui/emptystate';
 import TaskForm from '../../../../src/components/task/TaskForm';
-import { useTheme } from '../../../../src/context/ThemeContext';
-import { useTasks } from '../../../../src/hooks/useTask';
-import { spacing } from '../../../../src/theme/spacing';
+import TaskLoadState from '../../../../src/components/task/TaskLoadState';
+import { showMutationError } from '../../../../src/features/tasks/showMutationError';
+import { useUpdateTask } from '../../../../src/features/tasks/useTaskMutations';
+import { useTaskQuery } from '../../../../src/features/tasks/useTasksQuery';
 import type { TaskRouteParams } from '../../../../src/types/navigation';
 import type { CreateTaskInput } from '../../../../src/types/task';
 
 export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<TaskRouteParams>();
   const router = useRouter();
-  const { getTaskById, updateTask, error, clearError } = useTasks();
-  const { colors } = useTheme();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const task = getTaskById(id);
+  const { data: task, isPending, isFetching, error, refetch } = useTaskQuery(id);
+  const updateTask = useUpdateTask();
 
   if (!task) {
     return (
       <Screen>
-        <EmptyState
-          title="Задача не найдена"
-          actionLabel="Вернуться к списку"
-          onAction={() => router.back()}
+        <TaskLoadState
+          isLoading={isPending || isFetching}
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          onBack={() => router.back()}
         />
       </Screen>
     );
   }
 
-  const handleSubmit = async (input: CreateTaskInput) => {
-    setIsSubmitting(true);
-    clearError();
-    try {
-      if (await updateTask(task.id, input)) {
-        router.back();
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleSubmit = (input: CreateTaskInput) => {
+    updateTask.mutate(
+      { id: task.id, input },
+      { onSuccess: () => router.back(), onError: showMutationError }
+    );
   };
 
   return (
     <Screen>
-      {error && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
       <TaskForm
         initialValues={{
           title: task.title,
@@ -53,17 +46,9 @@ export default function EditTaskScreen() {
           priority: task.priority,
         }}
         onSubmit={handleSubmit}
+        isSubmitting={updateTask.isPending}
         submitLabel="Сохранить"
-        submitError={error}
-        isSubmitting={isSubmitting}
       />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  error: {
-    fontSize: 13,
-    marginBottom: spacing.sm,
-  },
-});

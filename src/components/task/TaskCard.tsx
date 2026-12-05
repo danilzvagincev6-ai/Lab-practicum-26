@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Alert, View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -21,6 +21,8 @@ interface TaskCardProps {
   onDelete: (id: string) => void;
   onOpenDetails: (id: string) => void;
   onEdit: (id: string) => void;
+  isUpdating?: boolean;
+  isDeleting?: boolean;
 }
 
 const SPRING_CONFIG = { damping: 14, stiffness: 180 };
@@ -32,9 +34,12 @@ export default function TaskCard({
   onDelete,
   onOpenDetails,
   onEdit,
+  isUpdating = false,
+  isDeleting = false,
 }: TaskCardProps) {
   const { colors } = useTheme();
   const isCompleted = task.status === 'completed';
+  const isBusy = isUpdating || isDeleting;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const statusProgress = useSharedValue(isCompleted ? 1 : 0);
@@ -88,6 +93,13 @@ export default function TaskCard({
     expandProgress.value = withTiming(nextExpanded ? 1 : 0, {
       duration: EXPAND_DURATION,
     });
+  };
+
+  const handleDeleteRequest = () => {
+    Alert.alert('Удалить задачу?', task.title, [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: () => onDelete(task.id) },
+    ]);
   };
 
   return (
@@ -179,7 +191,7 @@ export default function TaskCard({
         <AppButton
           title="Удалить"
           variant="secondary"
-          onPress={() => onDelete(task.id)}
+          onPress={handleDeleteRequest}
           style={styles.actionButton}
         />
         <AppButton
