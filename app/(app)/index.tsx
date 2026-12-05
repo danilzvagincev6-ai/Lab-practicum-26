@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { FadeInDown, FadeOutLeft } from 'react-native-reanimated';
 import Screen from '../../src/components/ui/screen';
@@ -7,11 +14,14 @@ import AppButton from '../../src/components/ui/appbutton';
 import EmptyState from '../../src/components/ui/emptystate';
 import SwipeableTaskCard from '../../src/components/task/SwipeableTaskCard';
 import TaskProgress from '../../src/components/task/TaskProgress';
-import { useTasks } from '../../src/hooks/useTask';
+import { getErrorMessage } from '../../src/api/client';
+import { showMutationError } from '../../src/features/tasks/showMutationError';
+import { useDeleteTask, useUpdateTask } from '../../src/features/tasks/useTaskMutations';
+import { useTasksQuery } from '../../src/features/tasks/useTasksQuery';
 import { useTheme } from '../../src/context/ThemeContext';
 import { spacing } from '../../src/theme/spacing';
 import { TaskStatusFilter } from '../../src/types/task';
-import { countTasksByStatus, filterTasksByStatus } from '../../src/utils/task';
+import { countTasksByStatus, filterTasksByStatus, getToggledStatus } from '../../src/utils/task';
 
 const FILTER_OPTIONS: { value: TaskStatusFilter; label: string }[] = [
   { value: 'all', label: 'Все' },
@@ -21,19 +31,45 @@ const FILTER_OPTIONS: { value: TaskStatusFilter; label: string }[] = [
 
 export default function TaskListScreen() {
   const router = useRouter();
-  const {
-    tasks,
-    isLoading,
-    error,
-    refreshTasks,
-    toggleTaskStatus,
-    removeTask,
-  } = useTasks();
   const { colors } = useTheme();
+  const { data, isPending, isError, isFetching, error, refetch } = useTasksQuery();
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
   const [filter, setFilter] = useState<TaskStatusFilter>('all');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const tasks = data ?? [];
+  const showLoader = isPending || (isError && isFetching && !data);
+  const showError = isError && !isFetching && !data;
+  const updatingId = updateTask.isPending ? updateTask.variables?.id : undefined;
+  const deletingId = deleteTask.isPending ? deleteTask.variables : undefined;
 
   const counts = countTasksByStatus(tasks);
   const visibleTasks = filterTasksByStatus(tasks, filter);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleToggleStatus = (id: string) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) {
+      return;
+    }
+    updateTask.mutate(
+      { id, input: { status: getToggledStatus(task.status) } },
+      { onError: showMutationError }
+    );
+  };
+
+  const handleDelete = (id: string) => {
+    deleteTask.mutate(id, { onError: showMutationError });
+  };
 
   return (
     <Screen>
@@ -96,46 +132,52 @@ export default function TaskListScreen() {
         />
       </View>
 
-      {isLoading ? (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
-      ) : null}
-      {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
-      {error ? (
-        <AppButton
-          title="Повторить"
-          variant="secondary"
-          onPress={() => {
-            void refreshTasks();
+      {showLoader ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : showError ? (
+        <EmptyState
+          title="Не удалось загрузить задачи"
+          description={getErrorMessage(error)}
+          actionLabel="Повторить"
+          onAction={() => {
+            void refetch();
           }}
-          disabled={isLoading}
-          style={styles.retryButton}
         />
-      ) : null}
-
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        data={visibleTasks}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <Animated.View entering={FadeInDown} exiting={FadeOutLeft}>
-            <SwipeableTaskCard
-              task={item}
-              onToggleStatus={toggleTaskStatus}
-              onDelete={removeTask}
-              onOpenDetails={(id) =>
-                router.push({ pathname: '/task/[id]', params: { id } })
-              }
-              onEdit={(id) =>
-                router.push({ pathname: '/task/edit/[id]', params: { id } })
-              }
+      ) : (
+        <FlatList
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          data={visibleTasks}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.primary}
             />
-          </Animated.View>
-        )}
-        ListEmptyComponent={
-          isLoading || error ? undefined : <EmptyState title="Список пока пуст" />
-        }
-      />
+          }
+          renderItem={({ item }) => (
+            <Animated.View entering={FadeInDown} exiting={FadeOutLeft}>
+              <SwipeableTaskCard
+                task={item}
+                onToggleStatus={handleToggleStatus}
+                onDelete={handleDelete}
+                onOpenDetails={(id) =>
+                  router.push({ pathname: '/task/[id]', params: { id } })
+                }
+                onEdit={(id) =>
+                  router.push({ pathname: '/task/edit/[id]', params: { id } })
+                }
+                isUpdating={updatingId === item.id}
+                isDeleting={deletingId === item.id}
+              />
+            </Animated.View>
+          )}
+          ListEmptyComponent={<EmptyState title="Список пока пуст" />}
+        />
+      )}
     </Screen>
   );
 }
@@ -202,21 +244,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 150,
   },
+  centered: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.lg,
+  },
   list: {
     flex: 1,
   },
   listContent: {
     paddingBottom: spacing.md,
-  },
-  loading: {
-    marginVertical: spacing.md,
-  },
-  error: {
-    fontSize: 13,
-    marginBottom: spacing.sm,
-  },
-  retryButton: {
-    alignSelf: 'flex-start',
-    marginBottom: spacing.sm,
   },
 });

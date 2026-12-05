@@ -1,90 +1,90 @@
-import { CreateTaskInput, Task, UpdateTaskInput } from '../types/task';
-import { apiRequest, ApiError, readJson, throwApiResponseError } from './client';
+import { CreateTaskInput, Task, TaskPriority, TaskStatus, UpdateTaskInput } from '../types/task';
+import { ApiError, authorizedRequest, isRecord } from './client';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+const PRIORITIES: string[] = ['low', 'medium', 'high'];
+const STATUSES: string[] = ['active', 'completed'];
+
+function isPriority(value: unknown): value is TaskPriority {
+  return typeof value === 'string' && PRIORITIES.includes(value);
 }
 
-function isTask(value: unknown): value is Task {
+function isStatus(value: unknown): value is TaskStatus {
+  return typeof value === 'string' && STATUSES.includes(value);
+}
+
+function unexpectedResponse(): ApiError {
+  return new ApiError('Сервер вернул неожиданный ответ', 200);
+}
+
+// Единственное место, где формат задачи с сервера приводится к типу Task Если сервер называет поля иначе, правится только эта функция
+function parseTask(value: unknown): Task {
   if (!isRecord(value)) {
-    return false;
+    throw unexpectedResponse();
   }
-  return (
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.subject === 'string' &&
-    (value.priority === 'low' || value.priority === 'medium' || value.priority === 'high') &&
-    (value.status === 'active' || value.status === 'completed') &&
-    (typeof value.dueDate === 'string' || value.dueDate === null) &&
-    typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string'
-  );
+  const { id, title, subject, priority, status, createdAt, updatedAt, dueDate } = value;
+
+  if (
+    (typeof id !== 'string' && typeof id !== 'number') ||
+    typeof title !== 'string' ||
+    typeof subject !== 'string' ||
+    !isPriority(priority) ||
+    !isStatus(status) ||
+    typeof createdAt !== 'string' ||
+    typeof updatedAt !== 'string' ||
+    (typeof dueDate !== 'string' && dueDate !== null)
+  ) {
+    throw unexpectedResponse();
+  }
+
+  return {
+    id: String(id),
+    title,
+    subject,
+    priority,
+    status,
+    createdAt,
+    updatedAt,
+    dueDate,
+  };
 }
 
-async function readTaskResponse(response: Response, fallbackMessage: string): Promise<Task> {
-  if (!response.ok) {
-    return throwApiResponseError(response, fallbackMessage);
+function parseTaskList(value: unknown): Task[] {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    throw unexpectedResponse();
   }
-
-  const body = await readJson(response);
-  if (!isRecord(body) || !isTask(body.item)) {
-    throw new ApiError('Сервер вернул неожиданный ответ', response.status);
-  }
-  return body.item;
+  return value.items.map(parseTask);
 }
 
-export async function fetchTasks(token: string): Promise<Task[]> {
-  const response = await apiRequest('/tasks', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    return throwApiResponseError(response, 'Не удалось загрузить задачи');
+function parseTaskResponse(value: unknown): Task {
+  if (!isRecord(value) || !isRecord(value.item)) {
+    throw unexpectedResponse();
   }
-
-  const body = await readJson(response);
-  if (!isRecord(body) || !Array.isArray(body.items) || !body.items.every(isTask)) {
-    throw new ApiError('Сервер вернул неожиданный ответ', response.status);
-  }
-  return body.items;
+  return parseTask(value.item);
 }
 
-export async function createTaskRequest(
-  token: string,
-  input: CreateTaskInput
-): Promise<Task> {
-  const response = await apiRequest('/tasks', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(input),
-  });
-  return readTaskResponse(response, 'Не удалось создать задачу');
+export async function getTasks(token: string): Promise<Task[]> {
+  return parseTaskList(await authorizedRequest('/tasks', token));
 }
 
-export async function updateTaskRequest(
-  token: string,
+export async function getTaskById(id: string, token: string): Promise<Task> {
+  return parseTaskResponse(await authorizedRequest(`/tasks/${encodeURIComponent(id)}`, token));
+}
+
+export async function createTask(input: CreateTaskInput, token: string): Promise<void> {
+  await authorizedRequest('/tasks', token, { method: 'POST', body: input });
+}
+
+export async function updateTask(
   id: string,
-  input: UpdateTaskInput
-): Promise<Task> {
-  const response = await apiRequest(`/tasks/${encodeURIComponent(id)}`, {
+  input: UpdateTaskInput,
+  token: string
+): Promise<void> {
+  await authorizedRequest(`/tasks/${encodeURIComponent(id)}`, token, {
     method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(input),
+    body: input,
   });
-  return readTaskResponse(response, 'Не удалось сохранить задачу');
 }
 
-export async function deleteTaskRequest(token: string, id: string): Promise<void> {
-  const response = await apiRequest(`/tasks/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    return throwApiResponseError(response, 'Не удалось удалить задачу');
-  }
+export async function deleteTask(id: string, token: string): Promise<void> {
+  await authorizedRequest(`/tasks/${encodeURIComponent(id)}`, token, { method: 'DELETE' });
 }

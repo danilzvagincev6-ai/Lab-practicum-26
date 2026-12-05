@@ -74,3 +74,6 @@ export function formatTaskDate(isoDate: string): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   return `${day}.${month}.${date.getFullYear()}`;
 }
+  export function getToggledStatus(status: TaskStatus): TaskStatus {
+  return status === 'active' ? 'completed' : 'active';
+}

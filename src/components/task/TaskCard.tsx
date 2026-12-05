@@ -21,6 +21,8 @@ interface TaskCardProps {
   onDelete: (id: string) => void;
   onOpenDetails: (id: string) => void;
   onEdit: (id: string) => void;
+  isUpdating?: boolean;
+  isDeleting?: boolean;
 }
 
 const SPRING_CONFIG = { damping: 14, stiffness: 180 };
@@ -32,9 +34,12 @@ export default function TaskCard({
   onDelete,
   onOpenDetails,
   onEdit,
+  isUpdating = false,
+  isDeleting = false,
 }: TaskCardProps) {
   const { colors } = useTheme();
   const isCompleted = task.status === 'completed';
+  const isBusy = isUpdating || isDeleting;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const statusProgress = useSharedValue(isCompleted ? 1 : 0);

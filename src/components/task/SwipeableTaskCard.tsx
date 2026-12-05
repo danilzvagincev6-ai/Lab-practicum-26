@@ -20,6 +20,8 @@ interface SwipeableTaskCardProps {
   onDelete: (id: string) => void;
   onOpenDetails: (id: string) => void;
   onEdit: (id: string) => void;
+  isUpdating?: boolean;
+  isDeleting?: boolean;
 }
 
 const SWIPE_ACTION_THRESHOLD = 80;
@@ -32,6 +34,8 @@ export default function SwipeableTaskCard({
   onDelete,
   onOpenDetails,
   onEdit,
+   isUpdating = false,
+  isDeleting = false,
 }: SwipeableTaskCardProps) {
   const { colors } = useTheme();
   const isCompleted = task.status === 'completed';
@@ -50,6 +54,7 @@ export default function SwipeableTaskCard({
   };
 
   const panGesture = Gesture.Pan()
+  .enabled(!(isUpdating || isDeleting))
     .activeOffsetX([-SWIPE_ACTIVATION_OFFSET, SWIPE_ACTIVATION_OFFSET])
     .failOffsetY([-SWIPE_ACTIVATION_OFFSET, SWIPE_ACTIVATION_OFFSET])
     .onUpdate((event) => {
