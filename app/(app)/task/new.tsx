@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import Screen from '../../src/components/ui/screen';
-import AppButton from '../../src/components/ui/appbutton';
-import TaskForm from '../../src/components/task/TaskForm';
-import { useTasks } from '../../src/hooks/useTask';
-import { useTheme } from '../../src/context/ThemeContext';
-import { loadDraft, saveDraft, clearDraft } from '../../src/storage/draftStorage';
-import { spacing } from '../../src/theme/spacing';
-import { CreateTaskInput, TaskFormValues } from '../../src/types/task';
+import Screen from '../../../src/components/ui/screen';
+import AppButton from '../../../src/components/ui/appbutton';
+import TaskForm from '../../../src/components/task/TaskForm';
+import { showMutationError } from '../../../src/features/tasks/showMutationError';
+import { useCreateTask } from '../../../src/features/tasks/useTaskMutations';
+import { useTheme } from '../../../src/context/ThemeContext';
+import { loadDraft, saveDraft, clearDraft } from '../../../src/storage/draftStorage';
+import { spacing } from '../../../src/theme/spacing';
+import { CreateTaskInput, TaskFormValues } from '../../../src/types/task';
 
 export default function NewTaskScreen() {
   const router = useRouter();
-  const { createTask } = useTasks();
+  const createTask = useCreateTask();
   const { colors } = useTheme();
 
   const [isDraftChecked, setIsDraftChecked] = useState(false);
@@ -44,10 +45,14 @@ export default function NewTaskScreen() {
     saveDraft(values);
   };
 
-  const handleSubmit = (input: CreateTaskInput) => {
-    createTask(input);
-    clearDraft();
-    router.back();
+  const handleSubmit = async (input: CreateTaskInput) => {
+    createTask.mutate(input, {
+      onSuccess: () => {
+        clearDraft();
+        router.back();
+      },
+      onError: showMutationError,
+    });
   };
 
   const handleRestoreDraft = () => {
@@ -96,6 +101,7 @@ export default function NewTaskScreen() {
         initialValues={formInitialValues}
         onSubmit={handleSubmit}
         onValuesChange={handleValuesChange}
+        isSubmitting={createTask.isPending}
         submitLabel="Добавить"
       />
     </Screen>
